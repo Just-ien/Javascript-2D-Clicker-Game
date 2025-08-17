@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birdz</title>
+    <style>
+
+        @font-face{
+            font-family: "Determination";
+            src: url("../Assets/PixelOperatorMonoHB8.ttf");
+        }
+
+        body{
+            background-color: black;
+        }
+        #canvas1{
+            background-color: plum;
+            height: 600px;
+            width: 600px;
+            border: 3px solid black;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #canvas2{
+            background-color: transparent;
+            height: 600px;
+            width: 600px;
+            border: 3px solid black;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+</head>
+<body>
+    
+    <canvas id = "canvas2"></canvas>
+    <canvas id = "canvas1"></canvas>
+    <script>
+        let score = 0;
+
+        /**@type {HTMLCanvasElement} */
+
+        let canvas1 = document.getElementById("canvas1");
+        let brush = canvas1.getContext("2d");
+
+        let canvas2 = document.getElementById("canvas2");
+        let brush2 = canvas2.getContext("2d", {willReadFrequently: true});
+
+        let canvasPos = canvas1.getBoundingClientRect();
+
+        brush.imageSmoothingEnabled = false;
+        brush2.imageSmoothingEnabled = false;
+
+        canvas1.width = 600;
+        canvas1.height = 600;
+
+        canvas2.width = 600;
+        canvas2.height = 600;
+
+        //time related variables
+        let lastTime = 0;
+        let interval = 500;
+        let counter = 0;
+
+        let birds = [];
+        let slashes = [];
+
+        class Slash{
+
+            constructor(x, y){
+                this.height = 32;
+                this.width = 32;
+                this.x = x - this.width;
+                this.y = y - this.height;
+                this.img = new Image();
+                this.img.setAttribute("src", "../Assets/explosion (4).png");
+                this.sfx = new Audio();
+                this.sfx.setAttribute("src", "../Assets/sfx/slash.mp3");
+                this.frame = 0;
+                this.frame2 = 0;
+            }
+
+            update(){
+                this.frame++;
+                
+                if(this.frame > 2){
+                    this.frame = 0;
+                    this.frame2++;
+                    if(this.frame2 > 3){
+                        
+                    }
+                }
+            }
+
+            draw(){
+                brush.drawImage(this.img, this.frame * this.width, this.frame2 * this.height, this.width, this.height, this.x, this.y, 100, 100);
+            }
+
+        }
+
+        class Bird{
+
+            constructor(){
+                this.spriteWidth = 24;
+                this.spriteHeight = 24
+                this.img = new Image();
+                this.img.setAttribute("src", "../Assets/Enemy.png");
+                this.yDirection = Math.random() * 5 - 2.5;
+                this.height = this.spriteHeight * (Math.floor(Math.random() * 4 + 3));
+                this.width = this.spriteWidth * (Math.floor(Math.random() * 3 + 3));
+                this.x = canvas1.width;
+                this.y = Math.random() * canvas1.height - this.height;
+                this.frame = 0;
+                this.interval = Math.random() * 100 - 50;
+                this.counter = 0;
+                this.spd = Math.random () * 5 + 1;
+                this.markForDeletion = false;
+                this.colors = [Math.floor(Math.random() * 255), Math.floor(Math.random() * 255), Math.floor(Math.random() * 255)];
+                this.color = `rgb(${this.colors[0]}, ${this.colors[1]}, ${this.colors[2]})`;
+            }
+
+            update(deltaTime){
+                this.counter += deltaTime;
+                this.x-=this.spd;
+                this.y+=this.yDirection;
+
+                if(this.x < -canvas1.width + this.width){
+                    this.markForDeletion = true;
+                }
+
+                if(this.y < 0 || this.y >= canvas1.height - this.height){
+                    this.yDirection = this.yDirection * -1;
+                }
+
+                if(this.counter > this.interval){
+                    this.frame++;
+                    if(this.frame > 2){
+                        this.frame = 0;
+                    }
+                    this.counter = 0;
+                }
+            }
+
+            draw(){
+                brush2.fillStyle = this.color;
+                brush2.fillRect(this.x, this.y, this.width, this.height);
+                brush.drawImage(this.img, this.frame * this.spriteWidth, 0, 24, 24, this.x, this.y, this.width, this.height);
+            }
+        }
+
+        class Background{
+
+            constructor(spd, img, yAdd = 0){
+                this.width = canvas1.width;
+                this.height = canvas1.height;
+                this.x = 0;
+                this.x2 = canvas1.width;
+                this.y = canvas1.height + yAdd;
+                this.img = new Image();
+                this.img.setAttribute("src", `${img}`);
+                this.spd = spd;
+            }
+
+            update(){
+                this.x-=this.spd;
+                this.x2-=this.spd;
+
+                if(this.x < -canvas1.width){
+                    this.x = canvas1.width + this.x2;
+                }
+                if(this.x2 < -canvas1.width){
+                    this.x2 = canvas1.width + this.x;
+                }
+            }
+
+            draw(){
+                brush.drawImage(this.img, this.x, this.y - this.height, this.width, this.height);
+                brush.drawImage(this.img, this.x2, this.y - this.height, canvas1.width, canvas1.height);
+            }
+
+        }
+
+        let forestBack = new Background(1, "../Assets/parallax/forest/forest_back.png");
+        let forestShort = new Background(5, "../Assets/parallax/forest/forest_short.png");
+        let forestLong  = new Background(3, "../Assets/parallax/forest/forest_long.png", -40);
+        let forestSky  = new Background(0.5, "../Assets/parallax/forest/forest_sky.png");
+        let forestMountain  = new Background(0.8, "../Assets/parallax/forest/forest_mountain.png");
+        let forestMid  = new Background(2, "../Assets/parallax/forest/forest_mid.png");
+
+        function animate(time){
+            brush.clearRect(0, 0, canvas1.width, canvas1.height);
+            brush2.clearRect(0, 0, canvas2.width, canvas2.height);
+
+            
+            
+            forestSky.draw();
+            forestSky.update();
+
+            forestMountain.draw();
+            forestMountain.update();
+
+            forestBack.draw();
+            forestBack.update();
+
+            forestMid.draw();
+            forestMid.update();
+
+            forestLong.draw();
+            forestLong.update();
+
+            forestShort.draw();
+            forestShort.update();
+
+            document.fonts.load("20px Determination").then(() => {
+                brush.fillStyle = "yellow";
+                brush.font = "20px Determination";
+                brush.fillText(`Score: ${score}`, 20, 30);
+            })
+            
+       
+            let deltaTime = time - lastTime;
+            lastTime = time;
+            counter += deltaTime;
+
+            if(counter > interval){
+                birds.push(new Bird());
+                counter = 0;
+            }
+            for(let index = 0; index < slashes.length; index++){
+                slashes[index].sfx.play();
+                slashes[index].draw();
+                slashes[index].update();
+                if(slashes[index].frame2 > 3){
+                    slashes.splice(index, 1);
+                }
+            }
+
+            [...birds].forEach(bird =>{bird.draw()});
+            [...birds].forEach(bird =>{bird.update(deltaTime)});
+
+            birds = birds.sort((a, b) => {return a.width - b.width});
+
+            for(let index = 0; index < birds.length; index++){
+                if(birds[index].markForDeletion){
+                    birds.splice(index, 1);
+                }
+            }
+
+            
+
+            requestAnimationFrame(animate);
+        }
+
+        document.addEventListener("click", event => {
+            let posX = event.x - canvasPos.left;
+            let posY = event.y- canvasPos.top;
+            let data = brush2.getImageData(posX, posY, 1, 1);
+            let color = data.data;
+
+            slashes.push(new Slash(posX, posY));
+
+            birds.forEach(bird => {
+                if(bird.colors[0] == color[0] && bird.colors[1] == color[1] && bird.colors[2] == color[2]){
+                    bird.markForDeletion = true;
+                    score++;
+                }
+            })
+        })
+
+
+        animate(0);
+
+    </script>
+</body>
+</html>
